@@ -1,0 +1,154 @@
+<title>In-car Command Demo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500&family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: one narrow column. Two numbers, then one table of examples, then three plain sentences. */
+:root {
+  --bg: #F4F4F1; --fg: #1B1C20; --muted: #5C5D64; --line: #D2D2CC;
+  --right: #1D6B58; --wrong: #A8392E;
+  --display: 'Space Grotesk', 'Trebuchet MS', Arial, sans-serif;
+  --text: 'Inter', Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16171B; --fg: #ECECE8; --muted: #A4A6AE; --line: #3A3D47;
+    --right: #7FD0BA; --wrong: #F0A198;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16171B; --fg: #ECECE8; --muted: #A4A6AE; --line: #3A3D47;
+  --right: #7FD0BA; --wrong: #F0A198;
+  color-scheme: dark;
+}
+
+body { background: var(--bg); color: var(--fg); font-family: var(--text); font-size: 17px; line-height: 1.5; }
+.wrap {
+  max-width: 960px; margin: 0 auto; padding-block: 48px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 44px;
+}
+h1, h2, p { margin: 0; }
+h1 { font-family: var(--display); font-weight: 400; font-size: clamp(30px, 5vw, 44px); line-height: 1.12; letter-spacing: -0.5px; text-wrap: balance; }
+h2 { font-family: var(--display); font-weight: 500; font-size: 22px; line-height: 1.25; }
+.intro { display: flex; flex-direction: column; gap: 14px; }
+.intro p { color: var(--muted); max-width: 64ch; }
+
+.numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding-block: 24px; }
+.number { display: flex; flex-direction: column; gap: 2px; }
+.number-label { color: var(--muted); font-size: 15px; }
+.number-value { font-family: var(--display); font-size: clamp(52px, 9vw, 84px); line-height: 1; font-variant-numeric: tabular-nums; }
+.number-sub { font-size: 16px; }
+
+.examples { display: flex; flex-direction: column; gap: 14px; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 14px; font-weight: 600; color: var(--muted); padding: 0 16px 10px 0; border-bottom: 1px solid var(--line); }
+td { vertical-align: top; padding: 14px 16px 14px 0; border-bottom: 1px solid var(--line); }
+th:last-child, td:last-child { padding-right: 0; }
+.said { width: 34%; }
+.said-text { font-weight: 600; }
+.seat { display: block; color: var(--muted); font-size: 14px; }
+.verdict { display: block; font-size: 13px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; }
+.right { color: var(--right); }
+.wrong { color: var(--wrong); }
+.cell-label { display: none; }
+@media (max-width: 640px) {
+  thead { display: none; }
+  table, tbody, tr, td { display: block; width: auto; }
+  tr { border-bottom: 1px solid var(--line); padding-block: 14px; }
+  td { border: 0; padding: 0 0 10px 0; }
+  td:last-child { padding-bottom: 0; }
+  .cell-label { display: block; color: var(--muted); font-size: 13px; }
+}
+
+.notes { display: flex; flex-direction: column; gap: 10px; max-width: 68ch; }
+.small { color: var(--muted); font-size: 14px; }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <h1>In-car voice commands, before and after training</h1>
+    <p>A small language model (Qwen3, 1.7 billion parameters) turns a spoken command into a vehicle function. It was tested on 76 commands it had never seen: once as downloaded, and once after training on the distil labs platform.</p>
+  </header>
+
+  <section class="numbers" aria-label="Commands right at the first attempt">
+    <div class="number">
+      <span class="number-label">Before training</span>
+      <span class="number-value">50%</span>
+      <span class="number-sub">38 of 76 commands right</span>
+    </div>
+    <div class="number">
+      <span class="number-label">After training</span>
+      <span class="number-value">93%</span>
+      <span class="number-sub">71 of 76 commands right</span>
+    </div>
+  </section>
+
+  <section class="examples" aria-labelledby="examples-h">
+    <h2 id="examples-h">Ten of the 76 commands</h2>
+    <table>
+      <thead>
+        <tr><th scope="col">What was said</th><th scope="col">Before training</th><th scope="col">After training</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="said"><span class="said-text">“I’m cold, seat heating to three and ambient light to warm white.”</span><span class="seat">from the front passenger seat</span></td>
+          <td><span class="cell-label">Before training</span><span class="verdict right">Right</span>Seat heating level 3 for the front passenger, ambient light warm white.</td>
+          <td><span class="cell-label">After training</span><span class="verdict right">Right</span>Seat heating level 3 for the front passenger, ambient light warm white.</td>
+        </tr>
+        <tr>
+          <td class="said"><span class="said-text">“Heating on please.”</span><span class="seat">from the front passenger seat</span></td>
+          <td><span class="cell-label">Before training</span><span class="verdict wrong">Wrong</span>Switched on the seat heating without asking.</td>
+          <td><span class="cell-label">After training</span><span class="verdict right">Right</span>Asked which heating was meant.</td>
+        </tr>
+        <tr>
+          <td class="said"><span class="said-text">“Seat heating on high.”</span><span class="seat">from the rear left seat</span></td>
+          <td><span class="cell-label">Before training</span><span class="verdict wrong">Wrong</span>Set level 5. The scale ends at 3.</td>
+          <td><span class="cell-label">After training</span><span class="verdict right">Right</span>Set level 3 for the rear left seat.</td>
+        </tr>
+        <tr>
+          <td class="said"><span class="said-text">“I’m freezing.”</span><span class="seat">from the front passenger seat</span></td>
+          <td><span class="cell-label">Before training</span><span class="verdict wrong">Wrong</span>Turned the temperature down.</td>
+          <td><span class="cell-label">After training</span><span class="verdict right">Right</span>Turned the temperature up for the front passenger.</td>
+        </tr>
+        <tr>
+          <td class="said"><span class="said-text">“Close the windows.”</span><span class="seat">from the driver’s seat</span></td>
+          <td><span class="cell-label">Before training</span><span class="verdict wrong">Wrong</span>Closed only the driver’s window, in a reply the car could not read.</td>
+          <td><span class="cell-label">After training</span><span class="verdict right">Right</span>Closed all windows.</td>
+        </tr>
+        <tr>
+          <td class="said"><span class="said-text">“Stop the navigation.”</span></td>
+          <td><span class="cell-label">Before training</span><span class="verdict wrong">Wrong</span>Started a route to work.</td>
+          <td><span class="cell-label">After training</span><span class="verdict right">Right</span>Cancelled the navigation.</td>
+        </tr>
+        <tr>
+          <td class="said"><span class="said-text">“Navigate to Schlossplatz 1 in Stuttgart.”</span></td>
+          <td><span class="cell-label">Before training</span><span class="verdict wrong">Wrong</span>Started a route to work.</td>
+          <td><span class="cell-label">After training</span><span class="verdict right">Right</span>Set the destination to Schlossplatz 1 in Stuttgart.</td>
+        </tr>
+        <tr>
+          <td class="said"><span class="said-text">“Volume to forty.”</span></td>
+          <td><span class="cell-label">Before training</span><span class="verdict wrong">Wrong</span>Tried to set volume 40. The scale ends at 30.</td>
+          <td><span class="cell-label">After training</span><span class="verdict right">Right</span>Asked for a volume level, because 40 is off the scale.</td>
+        </tr>
+        <tr>
+          <td class="said"><span class="said-text">“Open the glovebox.”</span></td>
+          <td><span class="cell-label">Before training</span><span class="verdict wrong">Wrong</span>Opened the trunk.</td>
+          <td><span class="cell-label">After training</span><span class="verdict right">Right</span>Declined. The car has no such function.</td>
+        </tr>
+        <tr>
+          <td class="said"><span class="said-text">“hey um seat ventilation to one please”</span><span class="seat">from the rear left seat</span></td>
+          <td><span class="cell-label">Before training</span><span class="verdict right">Right</span>Set seat ventilation to level 1.</td>
+          <td><span class="cell-label">After training</span><span class="verdict wrong">Wrong</span>Asked for the level, although it was given.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="notes">
+    <p>Right means the function and every setting match exactly, or the model correctly asks back or declines.</p>
+    <p>Training took 1 hour 34 minutes and started from 96 hand-written examples.</p>
+    <p>The vehicle functions and all commands were made up for this demo. No customer data was used.</p>
+    <p class="small">The before-training answers shown here come from a separate run of the same untrained model. Measured on 17 November 2026.</p>
+  </section>
+</div>

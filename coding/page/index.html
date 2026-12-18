@@ -1,0 +1,185 @@
+<title>Code Documentation Demo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500&family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: one column. Two numbers, then one table of functions with the docstring each model wrote, then a few plain sentences. */
+:root {
+  --bg: #F4F4F1; --fg: #1B1C20; --muted: #5C5D64; --line: #D2D2CC; --code: #E8E8E3;
+  --right: #1D6B58; --wrong: #A8392E;
+  --display: 'Space Grotesk', 'Trebuchet MS', Arial, sans-serif;
+  --text: 'Inter', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16171B; --fg: #ECECE8; --muted: #A4A6AE; --line: #3A3D47; --code: #22242B;
+    --right: #7FD0BA; --wrong: #F0A198;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16171B; --fg: #ECECE8; --muted: #A4A6AE; --line: #3A3D47; --code: #22242B;
+  --right: #7FD0BA; --wrong: #F0A198;
+  color-scheme: dark;
+}
+
+body { background: var(--bg); color: var(--fg); font-family: var(--text); font-size: 17px; line-height: 1.5; }
+.wrap {
+  max-width: 1180px; margin: 0 auto; padding-block: 48px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 44px;
+}
+h1, h2, p { margin: 0; }
+h1 { font-family: var(--display); font-weight: 400; font-size: clamp(30px, 5vw, 44px); line-height: 1.12; letter-spacing: -0.5px; text-wrap: balance; }
+h2 { font-family: var(--display); font-weight: 500; font-size: 22px; line-height: 1.25; }
+.intro { display: flex; flex-direction: column; gap: 14px; }
+.intro p { color: var(--muted); max-width: 64ch; }
+
+.numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding-block: 24px; }
+.number { display: flex; flex-direction: column; gap: 2px; }
+.number-label { color: var(--muted); font-size: 15px; }
+.number-value { font-family: var(--display); font-size: clamp(52px, 9vw, 84px); line-height: 1; font-variant-numeric: tabular-nums; }
+.number-sub { font-size: 16px; }
+
+.examples { display: flex; flex-direction: column; gap: 14px; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th { text-align: left; font-size: 14px; font-weight: 600; color: var(--muted); padding: 0 16px 10px 0; border-bottom: 1px solid var(--line); }
+td { vertical-align: top; padding: 16px 16px 16px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+th:last-child, td:last-child { padding-right: 0; }
+pre { margin: 0; font-family: var(--mono); font-size: 12.5px; line-height: 1.5; background: var(--code); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.verdict { display: block; font-size: 13px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; margin-bottom: 6px; }
+.right { color: var(--right); }
+.wrong { color: var(--wrong); }
+.cell-label { display: none; }
+@media (max-width: 860px) {
+  thead { display: none; }
+  table, tbody, tr, td { display: block; width: auto; }
+  tr { border-bottom: 1px solid var(--line); padding-block: 16px; }
+  td { border: 0; padding: 0 0 12px 0; }
+  td:last-child { padding-bottom: 0; }
+  .cell-label { display: block; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+}
+
+.notes { display: flex; flex-direction: column; gap: 10px; max-width: 70ch; }
+.small { color: var(--muted); font-size: 14px; }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <h1>Code documentation, before and after training</h1>
+    <p>A small language model (Qwen3, 1.7 billion parameters) writes the docstring for a Python function in a fixed house style. It was tested on 40 functions it had never seen: once as downloaded, and once after training on the distil labs platform.</p>
+  </header>
+
+  <section class="numbers" aria-label="Docstrings that follow the house style exactly">
+    <div class="number">
+      <span class="number-label">Before training</span>
+      <span class="number-value">38%</span>
+      <span class="number-sub">15 of 40 docstrings follow the style exactly</span>
+    </div>
+    <div class="number">
+      <span class="number-label">After training</span>
+      <span class="number-value">98%</span>
+      <span class="number-sub">39 of 40 docstrings follow the style exactly</span>
+    </div>
+  </section>
+
+  <section class="examples" aria-labelledby="examples-h">
+    <h2 id="examples-h">5 of the 40 functions</h2>
+    <table>
+      <thead>
+        <tr><th scope="col">Function</th><th scope="col">Before training</th><th scope="col">After training</th></tr>
+      </thead>
+      <tbody>
+<tr><td class="fn"><span class="cell-label">Function</span><pre>def stop_all() -&gt; None:
+    for motor in _MOTORS:
+        motor.stop()</pre></td><td><span class="cell-label">Before training</span><span class="verdict wrong">Wrong</span><pre>Stop all motors by stopping each motor in the list.
+
+Args:
+    None: No parameters.
+
+Returns:
+    None: No return value.
+
+Raises:
+    None: No exceptions raised.</pre></td><td><span class="cell-label">After training</span><span class="verdict right">Right</span><pre>Stop every running motor on the control unit.</pre></td></tr>
+<tr><td class="fn"><span class="cell-label">Function</span><pre>@staticmethod
+def clamp_torque(request: float, limit: float = 250.0) -&gt; float:
+    return max(-limit, min(limit, request))</pre></td><td><span class="cell-label">Before training</span><span class="verdict wrong">Wrong</span><pre>Convert a request to a torque value within a specified limit.
+
+Args:
+    request (float): Torque request.
+    limit (float, optional): Maximum torque value. Defaults to 250.0.
+
+Returns:
+    float: Torque value clamped within the specified limit.
+
+Raises:
+    ValueError: If the limit is not a float.</pre></td><td><span class="cell-label">After training</span><span class="verdict right">Right</span><pre>Clamp a torque request to the motor&#x27;s maximum output.
+
+Args:
+    request (float): Torque requested by the control unit.
+    limit (float, optional): Maximum torque the motor can produce. Defaults to 250.0.
+
+Returns:
+    float: Torque value clamped between -limit and limit.</pre></td></tr>
+<tr><td class="fn"><span class="cell-label">Function</span><pre>def require_license() -&gt; None:
+    if not _LICENSE_FILE.exists():
+        raise RuntimeError(&quot;tool licence file is missing&quot;)</pre></td><td><span class="cell-label">Before training</span><span class="verdict wrong">Wrong</span><pre>Convert a raw signal value to its physical value.
+
+Args:
+    None: No parameters.
+
+Returns:
+    None: No return value.
+
+Raises:
+    RuntimeError: If the tool licence file is missing.</pre></td><td><span class="cell-label">After training</span><span class="verdict right">Right</span><pre>Check that the tool has a valid licence file.
+
+Raises:
+    RuntimeError: If the tool licence file is missing.</pre></td></tr>
+<tr><td class="fn"><span class="cell-label">Function</span><pre>def frame_count(self) -&gt; int:
+    return len(self._frames)</pre></td><td><span class="cell-label">Before training</span><span class="verdict wrong">Wrong</span><pre>Return the number of frames in the sequence.
+
+Args:
+    self: Instance of the class.
+
+Returns:
+    int: Number of frames in the sequence.
+
+Raises:
+    None</pre></td><td><span class="cell-label">After training</span><span class="verdict right">Right</span><pre>Return the number of CAN frames stored in the buffer.
+
+Returns:
+    int: Frame count.</pre></td></tr>
+<tr><td class="fn"><span class="cell-label">Function</span><pre>def write_register(self, address: int, value: int, verify: bool = False) -&gt; None:
+    self._port.write(address, value)
+    if verify and self._port.read(address) != value:
+        raise IOError(f&quot;register {address:#06x} did not accept the value&quot;)</pre></td><td><span class="cell-label">Before training</span><span class="verdict wrong">Wrong</span><pre>Convert a register address and value to the port.
+
+Args:
+    address (int): Address of the register to write to.
+    value (int): Value to write to the register.
+    verify (bool, optional): Whether to verify the write. Defaults to False.
+
+Returns:
+    None: No return value.
+
+Raises:
+    IOError: If the verify flag is True and the read value does not match the written value.</pre></td><td><span class="cell-label">After training</span><span class="verdict wrong">Wrong</span><pre>Write a value to a single register of the target device.
+
+Args:
+    address (int): Register address to write to.
+    value (int): Value to write to the register.
+    verify (bool, optional): Whether to read back the value after writing. Defaults to False.</pre></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="notes">
+    <p>Right means a program checked the docstring against the function: only the sections that apply, every parameter with its type and default, the return type, and every error the code raises.</p>
+    <p>The large model that wrote the training data gets 38 of 40 on the same check, so the small model matches it.</p>
+    <p>A separate judge that also reads the wording passes 35 of 40 after training and 13 of 40 before. The large model passes 38.</p>
+    <p>The functions were written for this demo. No customer code was used.</p>
+    <p class="small">The before-training docstrings come from a separate run of the same untrained model. Measured on 18 November 2026.</p>
+  </section>
+</div>

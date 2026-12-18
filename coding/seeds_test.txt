@@ -1,0 +1,594 @@
+def checksum_xor(data: bytes) -> int:
+    result = 0
+    for byte in data:
+        result ^= byte
+    return result
+-----
+Compute the XOR checksum of a byte sequence.
+
+Args:
+    data (bytes): Bytes to checksum.
+
+Returns:
+    int: Checksum in the range 0 to 255.
+=====
+def encode_dtc(code: str) -> int:
+    if len(code) != 5 or code[0] not in "PCBU":
+        raise ValueError(f"malformed fault code {code}")
+    return ("PCBU".index(code[0]) << 14) | int(code[1:], 16)
+-----
+Encode a five-character fault code as a 16-bit integer.
+
+Args:
+    code (str): Fault code such as "P0301".
+
+Returns:
+    int: Fault code as a 16-bit integer.
+
+Raises:
+    ValueError: If the code is malformed.
+=====
+def stop_all() -> None:
+    for motor in _MOTORS:
+        motor.stop()
+-----
+Stop every motor on the test bench.
+=====
+def state_of_charge(voltage: float, empty: float = 3.0, full: float = 4.2) -> float:
+    if full <= empty:
+        raise ValueError("full voltage must be above empty voltage")
+    return max(0.0, min(1.0, (voltage - empty) / (full - empty)))
+-----
+Estimate the state of charge of a cell from its voltage.
+
+Args:
+    voltage (float): Measured cell voltage in volts.
+    empty (float, optional): Voltage of an empty cell. Defaults to 3.0.
+    full (float, optional): Voltage of a full cell. Defaults to 4.2.
+
+Returns:
+    float: State of charge between 0.0 and 1.0.
+
+Raises:
+    ValueError: If the full voltage is not above the empty voltage.
+=====
+def read_config(path: Path, section: str | None = None) -> dict[str, str]:
+    parser = configparser.ConfigParser()
+    if not parser.read(path):
+        raise FileNotFoundError(path)
+    if section is not None and section not in parser:
+        raise KeyError(section)
+    return dict(parser[section or "DEFAULT"])
+-----
+Read one section of an INI configuration file.
+
+Args:
+    path (Path): Location of the configuration file.
+    section (str | None, optional): Section to read. Defaults to None.
+
+Returns:
+    dict[str, str]: Settings of the section.
+
+Raises:
+    FileNotFoundError: If the file cannot be read.
+    KeyError: If the section does not exist.
+=====
+def write_register(self, address: int, value: int, verify: bool = False) -> None:
+    self._port.write(address, value)
+    if verify and self._port.read(address) != value:
+        raise IOError(f"register {address:#06x} did not accept the value")
+-----
+Write a value to a device register.
+
+Args:
+    address (int): Address of the register.
+    value (int): Value to write.
+    verify (bool, optional): Whether to read the value back. Defaults to False.
+
+Raises:
+    IOError: If the read-back value differs.
+=====
+async def download_chunk(url: str, offset: int, size: int = 65536) -> bytes:
+    headers = {"Range": f"bytes={offset}-{offset + size - 1}"}
+    async with session.get(url, headers=headers) as response:
+        if response.status != 206:
+            raise ConnectionError(f"unexpected status {response.status}")
+        return await response.read()
+-----
+Download one byte range of an update file.
+
+Args:
+    url (str): Address of the update file.
+    offset (int): First byte of the range.
+    size (int, optional): Number of bytes to fetch. Defaults to 65536.
+
+Returns:
+    bytes: Content of the requested range.
+
+Raises:
+    ConnectionError: If the server does not return a partial response.
+=====
+@classmethod
+def from_bytes(cls, data: bytes) -> Timestamp:
+    seconds, micros = struct.unpack("<IH", data[:6])
+    return cls(seconds + micros / 1_000_000)
+-----
+Build a timestamp from its six-byte wire format.
+
+Args:
+    data (bytes): Seconds and microseconds in little-endian order.
+
+Returns:
+    Timestamp: Timestamp decoded from the bytes.
+=====
+def lookup_ecu(name: str, variant: str | None = None) -> int | None:
+    entry = _ECU_TABLE.get((name, variant)) or _ECU_TABLE.get((name, None))
+    return entry.address if entry else None
+-----
+Look up the diagnostic address of an ECU.
+
+Args:
+    name (str): Short name of the ECU.
+    variant (str | None, optional): Hardware variant to prefer. Defaults to None.
+
+Returns:
+    int | None: Address of the ECU, or None if it is unknown.
+=====
+def parse_wheel_speed(frame: bytes, wheel: int, factor: Optional[float] = None) -> float:
+    if not 0 <= wheel <= 3:
+        raise IndexError("wheel index must be 0 to 3")
+    raw = int.from_bytes(frame[wheel * 2:wheel * 2 + 2], "big")
+    return raw * (factor or 0.01)
+-----
+Read the speed of one wheel from a CAN frame.
+
+Args:
+    frame (bytes): Payload of the wheel speed frame.
+    wheel (int): Index of the wheel.
+    factor (Optional[float], optional): Speed per count. Defaults to None.
+
+Returns:
+    float: Wheel speed in kilometres per hour.
+
+Raises:
+    IndexError: If the wheel index is out of range.
+=====
+def install_package(package: Path, slot: str, force: bool = False) -> str:
+    if slot not in ("a", "b"):
+        raise ValueError(f"unknown slot {slot}")
+    if not package.is_file():
+        raise FileNotFoundError(package)
+    if slot == active_slot() and not force:
+        raise PermissionError("refusing to overwrite the active slot")
+    return flash(package, slot)
+-----
+Install an update package into a firmware slot.
+
+Args:
+    package (Path): Update package to install.
+    slot (str): Name of the target slot.
+    force (bool, optional): Whether the active slot may be overwritten. Defaults to False.
+
+Returns:
+    str: Version string of the installed firmware.
+
+Raises:
+    ValueError: If the slot name is unknown.
+    FileNotFoundError: If the package does not exist.
+    PermissionError: If the slot is active and force is not set.
+=====
+def default_filters() -> dict[str, int]:
+    return {"powertrain": 0x100, "chassis": 0x200, "body": 0x300}
+-----
+Return the default CAN identifier filter for each domain.
+
+Returns:
+    dict[str, int]: Base identifier by domain name.
+=====
+def record_event(name: str, vehicle_id: str, payload: dict[str, object], sample_rate: float = 1.0) -> None:
+    if random.random() <= sample_rate:
+        _QUEUE.put({"name": name, "vehicle": vehicle_id, **payload})
+-----
+Queue a telemetry event for upload.
+
+Args:
+    name (str): Name of the event.
+    vehicle_id (str): Identifier of the reporting vehicle.
+    payload (dict[str, object]): Extra fields of the event.
+    sample_rate (float, optional): Share of events to keep. Defaults to 1.0.
+=====
+def set_voltage(self, channel: int, volts: float) -> None:
+    if channel >= self.channel_count:
+        raise ValueError(f"channel {channel} does not exist")
+    if volts < 0 or volts > self.max_volts:
+        raise ValueError("voltage is outside the supply range")
+    self._write(f"VOLT {channel},{volts:.3f}")
+-----
+Set the output voltage of a power supply channel.
+
+Args:
+    channel (int): Number of the channel.
+    volts (float): Voltage to set in volts.
+
+Raises:
+    ValueError: If the channel does not exist or the voltage is out of range.
+=====
+def read_software_version(session: DiagSession, ecu: int) -> str:
+    try:
+        raw = session.request(ecu, 0x22, 0xF189)
+    except TimeoutError as error:
+        raise EcuUnreachableError(ecu) from error
+    return raw[3:].decode("ascii")
+-----
+Read the software version of an ECU.
+
+Args:
+    session (DiagSession): Open diagnostic session.
+    ecu (int): Diagnostic address of the ECU.
+
+Returns:
+    str: Software version reported by the ECU.
+
+Raises:
+    EcuUnreachableError: If the ECU does not answer in time.
+=====
+def drain_queue(queue: Queue, sink: list[dict[str, object]]) -> int:
+    count = 0
+    try:
+        while True:
+            sink.append(queue.get_nowait())
+            count += 1
+    except Empty:
+        return count
+-----
+Move every waiting item from a queue into a list.
+
+Args:
+    queue (Queue): Queue to empty.
+    sink (list[dict[str, object]]): List that receives the items.
+
+Returns:
+    int: Number of items moved.
+=====
+@staticmethod
+def clamp_torque(request: float, limit: float = 250.0) -> float:
+    return max(-limit, min(limit, request))
+-----
+Limit a torque request to the allowed range.
+
+Args:
+    request (float): Requested torque in newton metres.
+    limit (float, optional): Largest allowed magnitude. Defaults to 250.0.
+
+Returns:
+    float: Torque request within the limit.
+=====
+def create_job(name: str, bench_id: str, script: Path, priority: int = 5, retries: int = 0, tags: list[str] | None = None) -> Job:
+    if not script.exists():
+        raise FileNotFoundError(script)
+    return Job(name=name, bench=bench_id, script=script, priority=priority, retries=retries, tags=tags or [])
+-----
+Create a test job for a bench.
+
+Args:
+    name (str): Name of the job.
+    bench_id (str): Identifier of the bench that runs it.
+    script (Path): Test script to execute.
+    priority (int, optional): Scheduling priority. Defaults to 5.
+    retries (int, optional): Number of reruns after a failure. Defaults to 0.
+    tags (list[str] | None, optional): Labels attached to the job. Defaults to None.
+
+Returns:
+    Job: Job ready to be queued.
+
+Raises:
+    FileNotFoundError: If the script does not exist.
+=====
+async def wait_until_idle(bus: CanBus, quiet_time: float = 0.2) -> None:
+    while bus.last_activity() > time.monotonic() - quiet_time:
+        await asyncio.sleep(quiet_time / 4)
+-----
+Wait until the bus has been silent for a given time.
+
+Args:
+    bus (CanBus): Bus to watch.
+    quiet_time (float, optional): Required silence in seconds. Defaults to 0.2.
+=====
+def frame_count(self) -> int:
+    return len(self._frames)
+-----
+Return the number of frames in the trace.
+
+Returns:
+    int: Number of frames.
+=====
+def close(self) -> None:
+    self._socket.close()
+    self._open = False
+-----
+Close the socket and mark the connection as closed.
+=====
+def parse_gps(sentence: str) -> tuple[float, float]:
+    fields = sentence.split(",")
+    if fields[0] != "$GPGGA":
+        raise ValueError("not a GGA sentence")
+    return float(fields[2]) / 100, float(fields[4]) / 100
+-----
+Extract latitude and longitude from a GGA sentence.
+
+Args:
+    sentence (str): Sentence from the GPS receiver.
+
+Returns:
+    tuple[float, float]: Latitude and longitude in degrees.
+
+Raises:
+    ValueError: If the sentence is not a GGA sentence.
+=====
+def choose_codec(extension: str) -> Codec:
+    if extension == ".blf":
+        return BlfCodec()
+    if extension == ".mf4":
+        raise NotImplementedError("MF4 traces are not supported yet")
+    raise LookupError(f"no codec for {extension}")
+-----
+Pick the trace codec for a file extension.
+
+Args:
+    extension (str): File extension including the dot.
+
+Returns:
+    Codec: Codec that reads the format.
+
+Raises:
+    NotImplementedError: If the extension is ".mf4".
+    LookupError: If no codec handles the extension.
+=====
+def mean_consumption(trips: list[Trip], min_distance: float = 1.0) -> float:
+    usable = [trip for trip in trips if trip.distance_km >= min_distance]
+    if not usable:
+        raise ValueError("no trip is long enough")
+    return sum(trip.energy_kwh for trip in usable) / sum(trip.distance_km for trip in usable)
+-----
+Compute the mean energy consumption over a set of trips.
+
+Args:
+    trips (list[Trip]): Trips to average.
+    min_distance (float, optional): Shortest trip to include in kilometres. Defaults to 1.0.
+
+Returns:
+    float: Consumption in kilowatt hours per kilometre.
+
+Raises:
+    ValueError: If no trip is long enough.
+=====
+def open_trace(path: Path, buffer_size: int = 1_048_576) -> TraceReader:
+    return TraceReader(path.open("rb", buffering=buffer_size))
+-----
+Open a trace file for reading.
+
+Args:
+    path (Path): Location of the trace file.
+    buffer_size (int, optional): Read buffer size in bytes. Defaults to 1_048_576.
+
+Returns:
+    TraceReader: Reader positioned at the first frame.
+=====
+def is_stale(timestamp: float, now: float, max_age: float = 2.0) -> bool:
+    return now - timestamp > max_age
+-----
+Check whether a signal value is too old to use.
+
+Args:
+    timestamp (float): Time the value was received.
+    now (float): Current time.
+    max_age (float, optional): Oldest acceptable age in seconds. Defaults to 2.0.
+
+Returns:
+    bool: True if the value is older than the limit.
+=====
+def diff_calibrations(old: dict[str, float], new: dict[str, float]) -> dict[str, tuple[float, float]]:
+    return {key: (old[key], new[key]) for key in old.keys() & new.keys() if old[key] != new[key]}
+-----
+List the parameters whose value differs between two calibrations.
+
+Args:
+    old (dict[str, float]): Calibration before the change.
+    new (dict[str, float]): Calibration after the change.
+
+Returns:
+    dict[str, tuple[float, float]]: Old and new value by parameter name.
+=====
+def to_bar(kilopascal: float) -> float:
+    if not isinstance(kilopascal, (int, float)):
+        raise TypeError("pressure must be a number")
+    if kilopascal < 0:
+        raise ValueError("pressure must not be negative")
+    return kilopascal / 100.0
+-----
+Convert a pressure from kilopascal to bar.
+
+Args:
+    kilopascal (float): Pressure in kilopascal.
+
+Returns:
+    float: Pressure in bar.
+
+Raises:
+    TypeError: If the pressure is not a number.
+    ValueError: If the pressure is negative.
+=====
+def add_listener(self, signal: str, callback: Callable[[float], None], once: bool = False) -> None:
+    self._listeners.setdefault(signal, []).append((callback, once))
+-----
+Register a callback for changes of a signal.
+
+Args:
+    signal (str): Name of the signal to watch.
+    callback (Callable[[float], None]): Function called with each new value.
+    once (bool, optional): Whether to remove the callback after one call. Defaults to False.
+=====
+def require_license() -> None:
+    if not _LICENSE_FILE.exists():
+        raise RuntimeError("tool licence file is missing")
+-----
+Fail unless the tool licence file is present.
+
+Raises:
+    RuntimeError: If the licence file is missing.
+=====
+def frame_to_text(can_id: int, payload: bytes, separator: str = " ") -> str:
+    return f"{can_id:03X}{separator}{payload.hex(separator).upper()}"
+-----
+Format a CAN frame as a line of hexadecimal text.
+
+Args:
+    can_id (int): Identifier of the frame.
+    payload (bytes): Data bytes of the frame.
+    separator (str, optional): Text placed between bytes. Defaults to " ".
+
+Returns:
+    str: Identifier and payload as text.
+=====
+@classmethod
+def from_env(cls, prefix: str = "FLEET_") -> FleetClient:
+    token = os.environ.get(prefix + "TOKEN")
+    if token is None:
+        raise KeyError(prefix + "TOKEN")
+    return cls(os.environ.get(prefix + "URL", "https://localhost"), token)
+-----
+Create a fleet client from environment variables.
+
+Args:
+    prefix (str, optional): Prefix of the variable names. Defaults to "FLEET_".
+
+Returns:
+    FleetClient: Client configured from the environment.
+
+Raises:
+    KeyError: If the token variable is not set.
+=====
+def bits_to_int(data: bytes, start: int, length: int, signed: bool = False) -> int:
+    value = (int.from_bytes(data, "little") >> start) & ((1 << length) - 1)
+    if signed and value >> (length - 1):
+        value -= 1 << length
+    return value
+-----
+Extract a bit field from a little-endian payload.
+
+Args:
+    data (bytes): Payload to read from.
+    start (int): Position of the lowest bit.
+    length (int): Number of bits in the field.
+    signed (bool, optional): Whether the field is a signed number. Defaults to False.
+
+Returns:
+    int: Value of the bit field.
+=====
+def schedule_update(vehicle_id: str, version: str, not_before: datetime | None = None) -> str:
+    if not version:
+        raise ValueError("version must not be empty")
+    return _SCHEDULER.enqueue(vehicle_id, version, not_before)
+-----
+Schedule an over-the-air update for one vehicle.
+
+Args:
+    vehicle_id (str): Identifier of the vehicle.
+    version (str): Version to install.
+    not_before (datetime | None, optional): Earliest start time. Defaults to None.
+
+Returns:
+    str: Identifier of the scheduled job.
+
+Raises:
+    ValueError: If the version is empty.
+=====
+def count_errors(log: Path, pattern: str = "ERROR") -> int:
+    with log.open(encoding="utf-8") as handle:
+        return sum(1 for line in handle if pattern in line)
+-----
+Count the lines of a log file that contain a pattern.
+
+Args:
+    log (Path): Log file to scan.
+    pattern (str, optional): Text to look for. Defaults to "ERROR".
+
+Returns:
+    int: Number of matching lines.
+=====
+async def reboot_ecu(self, address: int, hard: bool = True) -> None:
+    await self._send(address, b"\x11\x01" if hard else b"\x11\x03")
+    if not await self._wait_alive(address):
+        raise RuntimeError(f"ECU {address:#x} did not come back")
+-----
+Reboot an ECU and wait for it to come back.
+
+Args:
+    address (int): Diagnostic address of the ECU.
+    hard (bool, optional): Whether to perform a hard reset. Defaults to True.
+
+Raises:
+    RuntimeError: If the ECU does not come back after the reset.
+=====
+def clip_samples(samples: list[float], low: float, high: float) -> list[float]:
+    if low > high:
+        raise ValueError("low limit is above high limit")
+    return [min(high, max(low, sample)) for sample in samples]
+-----
+Limit every sample to a range.
+
+Args:
+    samples (list[float]): Values to limit.
+    low (float): Smallest allowed value.
+    high (float): Largest allowed value.
+
+Returns:
+    list[float]: Samples within the range.
+
+Raises:
+    ValueError: If the low limit is above the high limit.
+=====
+def uptime() -> float:
+    return time.monotonic() - _START
+-----
+Return the time since the tool started.
+
+Returns:
+    float: Uptime in seconds.
+=====
+def tag_release(repo: Path, version: str, sign: bool = True, message: str | None = None) -> None:
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        raise ValueError(f"version {version} is not semantic")
+    args = ["git", "-C", str(repo), "tag", "-s" if sign else "-a", f"v{version}", "-m", message or version]
+    if subprocess.run(args).returncode != 0:
+        raise ChildProcessError("git tag failed")
+-----
+Create a release tag in a repository.
+
+Args:
+    repo (Path): Repository to tag.
+    version (str): Semantic version of the release.
+    sign (bool, optional): Whether to sign the tag. Defaults to True.
+    message (str | None, optional): Text of the tag message. Defaults to None.
+
+Raises:
+    ValueError: If the version is not a semantic version.
+    ChildProcessError: If git fails to create the tag.
+=====
+def battery_health(self, cycles: int, capacity_ah: float) -> float:
+    if self.nominal_ah <= 0:
+        raise ZeroDivisionError("nominal capacity is not set")
+    fade = 1.0 - cycles * self.fade_per_cycle
+    return min(1.0, capacity_ah / self.nominal_ah) * max(0.0, fade)
+-----
+Estimate the health of the battery.
+
+Args:
+    cycles (int): Number of charge cycles so far.
+    capacity_ah (float): Measured capacity in ampere hours.
+
+Returns:
+    float: Health between 0.0 and 1.0.
+
+Raises:
+    ZeroDivisionError: If the nominal capacity is not set.

@@ -1,0 +1,5 @@
+# In-car voice command specialist: Qwen3-1.7B plus the trained adapter.
+# Build with:  ollama create incar -f Modelfile
+FROM qwen3:1.7b
+ADAPTER ./incar-adapter-f16.gguf
+PARAMETER temperature 0.1

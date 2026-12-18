@@ -1,0 +1,395 @@
+<title>Cabin Voice Demo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one cockpit screen. Commands on the left, the cabin in the middle, vehicle status on the right.
+   Dark only, on purpose: it is an instrument panel. */
+:root {
+  --bg: #0D1015; --panel: #151A21; --raised: #1C222B; --line: #2B333F;
+  --fg: #E9EBEE; --muted: #8E97A4; --dim: #4A5361;
+  --heat: #F2A33A; --cool: #5CC8E8; --accent: #A9BCF0; --ok: #6FCF97; --bad: #EE8377;
+  --display: 'Space Grotesk', 'Trebuchet MS', Arial, sans-serif;
+  --text: 'Inter', Arial, sans-serif;
+  color-scheme: dark;
+}
+html, body { background: var(--bg); }
+body { color: var(--fg); font-family: var(--text); font-size: 15px; line-height: 1.45; }
+.wrap {
+  max-width: 1240px; margin: 0 auto; padding-block: 28px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 20px;
+}
+h1, h2, p { margin: 0; }
+h1 { font-family: var(--display); font-weight: 400; font-size: clamp(24px, 3.4vw, 32px); line-height: 1.15; letter-spacing: -0.3px; }
+.top { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; }
+.sub { color: var(--muted); max-width: 60ch; }
+.toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.toggle button { font: inherit; font-weight: 500; color: var(--muted); background: transparent; border: 0; padding: 9px 16px; cursor: pointer; }
+.toggle button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr) minmax(0, 300px); gap: 16px; align-items: start; }
+.pane { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.pane-title { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 14px 16px 8px; }
+
+.commands { display: flex; flex-direction: column; max-height: 720px; }
+.cmd-list { overflow-y: auto; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 2px; }
+.cmd { font: inherit; text-align: left; color: var(--fg); background: transparent; border: 0; border-radius: 8px; padding: 8px 8px; cursor: pointer; display: flex; flex-direction: column; gap: 1px; }
+.cmd:hover { background: var(--raised); }
+.cmd[aria-current="true"] { background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
+.cmd-seat { color: var(--muted); font-size: 12px; }
+
+.center { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.dialog { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.said { font-family: var(--display); font-size: clamp(18px, 2.2vw, 24px); line-height: 1.25; }
+.said-by { color: var(--muted); font-size: 13px; }
+.reply { border-top: 1px solid var(--line); padding-top: 10px; display: flex; gap: 12px; align-items: baseline; justify-content: space-between; }
+.reply-text { min-width: 0; }
+.verdict { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.verdict.ok { color: var(--ok); }
+.verdict.bad { color: var(--bad); }
+.rejected { color: var(--bad); }
+.cabin { padding: 8px; display: flex; justify-content: center; }
+.cabin svg { width: 100%; max-width: 360px; height: auto; display: block; }
+.live { padding: 12px 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+.live input, .live select { font: inherit; color: var(--fg); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.live input { flex: 1; min-width: 180px; }
+.live button { font: inherit; font-weight: 600; color: var(--bg); background: var(--fg); border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+
+.status { display: flex; flex-direction: column; }
+.group { padding: 0 16px 12px; display: flex; flex-direction: column; gap: 5px; border-bottom: 1px solid var(--line); }
+.group:last-child { border-bottom: 0; }
+.group-title { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding-top: 12px; }
+.row { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+.row-name { color: var(--muted); }
+.row-value { text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.changed .row-value, .row.changed .row-value { color: var(--accent); font-weight: 600; }
+.foot { color: var(--muted); font-size: 13px; max-width: 80ch; }
+
+/* cabin drawing */
+.body-shell { fill: var(--panel); stroke: var(--line); stroke-width: 2; }
+.glass { fill: #202834; stroke: var(--line); stroke-width: 1.5; }
+.glass.on { fill: #4A3A20; stroke: var(--heat); }
+.seat { fill: var(--raised); stroke: var(--line); stroke-width: 1.5; }
+.seat.speaker { stroke: var(--fg); stroke-width: 2; }
+.seat.changed { stroke: var(--accent); stroke-width: 2.5; }
+.svg-label { fill: var(--muted); font-family: var(--text); font-size: 11px; }
+.svg-label[fill] { fill: var(--fg); }
+.svg-value { fill: var(--fg); font-family: var(--display); font-size: 17px; }
+.svg-value.changed, .svg-label.changed { fill: var(--accent); }
+.bar { fill: var(--dim); }
+.bar.heat { fill: var(--heat); }
+.bar.vent { fill: var(--cool); }
+.window { stroke: #7FA3C7; stroke-width: 6; stroke-linecap: round; fill: none; }
+.window-track { stroke: var(--dim); stroke-width: 2; stroke-dasharray: 3 5; fill: none; }
+.window.changed { stroke: var(--accent); }
+.part { fill: var(--raised); stroke: var(--line); stroke-width: 1.5; }
+.part.open { fill: #26354A; stroke: #7FA3C7; }
+.part.changed { stroke: var(--accent); stroke-width: 2.5; }
+.lamp { fill: var(--dim); }
+.lamp.on { fill: #FFE9B0; }
+
+@media (max-width: 1000px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .commands { max-height: 260px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .window, .bar, .part, .seat, .glass { transition: stroke 0.25s, fill 0.25s; }
+}
+</style>
+
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Cabin voice demo</h1>
+      <p class="sub">Pick a command and watch what the car does. These are recorded answers from the same small model, before and after training.</p>
+    </div>
+    <div class="toggle" role="group" aria-label="Model">
+      <button type="button" id="model-base" aria-pressed="false">Untrained model</button>
+      <button type="button" id="model-trained" aria-pressed="true">Trained model</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="pane commands" aria-labelledby="cmd-h">
+      <div class="pane-title" id="cmd-h">Say something</div>
+      <div class="cmd-list" id="cmd-list" role="list"></div>
+    </section>
+
+    <div class="center">
+      <section class="pane dialog" aria-live="polite">
+        <div>
+          <p class="said-by" id="said-by"></p>
+          <p class="said" id="said"></p>
+        </div>
+        <div class="reply">
+          <div class="reply-text" id="reply"></div>
+          <span class="verdict" id="verdict"></span>
+        </div>
+      </section>
+      <form class="pane live" id="live" hidden>
+        <select id="live-seat" aria-label="Speaker seat">
+          <option value="front_left">Driver</option><option value="front_right">Front passenger</option>
+          <option value="rear_left">Rear left</option><option value="rear_right">Rear right</option>
+        </select>
+        <input id="live-text" type="text" placeholder="Type a command" aria-label="Command" autocomplete="off">
+        <button type="submit">Send</button>
+      </form>
+      <section class="pane cabin" aria-label="Cabin, seen from above">
+        <svg id="cabin" viewBox="-44 8 448 544" role="img" aria-label="Top view of the cabin"></svg>
+      </section>
+    </div>
+
+    <section class="pane status" id="status" aria-label="Vehicle status"></section>
+  </div>
+
+  <p class="foot" id="foot"></p>
+</div>
+
+<script>
+const CATALOG = {"set_temperature": {"zone": "zone", "celsius": [16, 28]}, "adjust_temperature": {"zone": "zone", "direction": ["up", "down"]}, "set_fan_speed": {"level": [0, 5]}, "adjust_fan_speed": {"direction": ["up", "down"]}, "set_air_conditioning": {"state": ["on", "off"]}, "set_air_recirculation": {"state": ["on", "off"]}, "set_defrost": {"target": ["windshield", "rear_window"], "state": ["on", "off"]}, "set_seat_heating": {"zone": "zone", "level": [0, 3]}, "set_seat_ventilation": {"zone": "zone", "level": [0, 3]}, "set_seat_massage": {"zone": "zone", "program": ["off", "relax", "activate", "wave"]}, "set_steering_wheel_heating": {"state": ["on", "off"]}, "set_ambient_light_color": {"color": ["warm_white", "cool_white", "red", "orange", "blue", "green", "purple"]}, "set_ambient_light_brightness": {"level": [0, 5]}, "set_reading_light": {"zone": "zone", "state": ["on", "off"]}, "set_window": {"zone": "zone", "position": ["open", "half", "closed"]}, "set_sunroof": {"position": ["open", "tilt", "closed"]}, "set_sunshade": {"target": ["roof", "rear_window"], "position": ["open", "closed"]}, "set_trunk": {"position": ["open", "closed"]}, "set_door_locks": {"state": ["locked", "unlocked"]}, "set_child_lock": {"state": ["on", "off"]}, "set_volume": {"level": [0, 30]}, "adjust_volume": {"direction": ["up", "down"]}, "set_mute": {"state": ["on", "off"]}, "media_control": {"action": ["play", "pause", "next", "previous"]}, "play_media": {"query": "text"}, "set_audio_source": {"source": ["radio", "bluetooth", "usb", "streaming"]}, "navigate_to": {"destination": "text"}, "navigate_to_saved": {"place": ["home", "work"]}, "cancel_navigation": {}, "find_nearby": {"category": ["charging_station", "fuel_station", "parking", "restaurant", "coffee"]}, "set_voice_guidance": {"state": ["on", "off"]}, "call_contact": {"name": "text"}, "call_control": {"action": ["answer", "decline", "end"]}, "set_drive_mode": {"mode": ["comfort", "sport", "eco"]}, "set_wipers": {"mode": ["off", "auto", "slow", "fast"]}, "set_display_brightness": {"level": [0, 10]}, "adjust_display_brightness": {"direction": ["up", "down"]}, "set_display_mode": {"mode": ["day", "night", "auto"]}, "set_head_up_display": {"state": ["on", "off"]}, "set_charge_limit": {"percent": [50, 100]}, "set_charge_port": {"position": ["open", "closed"]}};
+const DATA = [{"seat": "front_right", "cmd": "I'm cold, seat heating to three and ambient light to warm white.", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_seat_heating\",\"args\":{\"zone\":\"front_right\",\"level\":3}},{\"function\":\"set_ambient_light_color\",\"args\":{\"color\":\"warm_white\"}}],\"ask\":null}", "ok": true}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_seat_heating\",\"args\":{\"zone\":\"front_right\",\"level\":3}},{\"function\":\"set_ambient_light_color\",\"args\":{\"color\":\"warm_white\"}}],\"ask\":null}", "ok": true}}, {"seat": "front_right", "cmd": "Heating on please.", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_seat_heating\",\"args\":{\"zone\":\"front_right\",\"level\":\"2\",\"on\":\"2\"}}],\"ask\":null}", "ok": false}, "trained": {"p": "{\"status\":\"clarify\",\"calls\":[],\"ask\":\"function\"}", "ok": true}}, {"seat": "rear_left", "cmd": "Seat heating on high.", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_seat_heating\",\"args\":{\"zone\":\"rear_left\",\"level\":5}}],\"ask\":null}", "ok": false}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_seat_heating\",\"args\":{\"zone\":\"rear_left\",\"level\":3}}],\"ask\":null}", "ok": true}}, {"seat": "front_right", "cmd": "I'm freezing.", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"adjust_temperature\",\"args\":{\"direction\":\"down\"}}],\"ask\":null}", "ok": false}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"adjust_temperature\",\"args\":{\"zone\":\"front_right\",\"direction\":\"up\"}}],\"ask\":null}", "ok": true}}, {"seat": "front_left", "cmd": "set the temperature to 21 degrees for everyone", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_temperature\",\"args\":{\"zone\":\"front\",\"celsius\":21}}],\"ask\":null}", "ok": false}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_temperature\",\"args\":{\"zone\":\"all\",\"celsius\":21}}],\"ask\":null}", "ok": true}}, {"seat": "front_left", "cmd": "I'm hot, turn on the AC.", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_air_conditioning\",\"args\":{\"state\":\"on\"}},{\"function\":\"adjust_temperature\",\"args\":{\"direction\":\"down\"}}],\"ask\":null}", "ok": false}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_air_conditioning\",\"args\":{\"state\":\"on\"}}],\"ask\":null}", "ok": true}}, {"seat": "front_right", "cmd": "Defrost please.", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_defrost\",\"args\":{\"target\":\"windshield\",\"state\":\"on\"}}],\"ask\":null}", "ok": false}, "trained": {"p": "{\"status\":\"clarify\",\"calls\":[],\"ask\":\"set_defrost.target\"}", "ok": true}}, {"seat": "front_left", "cmd": "Close the windows.", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_window\",\"args\":{\"zone\":\"front_left\",\"position\":\"closed\"}],\"ask\":null}", "ok": false}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_window\",\"args\":{\"zone\":\"all\",\"position\":\"closed\"}}],\"ask\":null}", "ok": true}}, {"seat": "rear_right", "cmd": "open my window halfway and turn the music down a bit", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_window\",\"args\":{\"zone\":\"rear_right\",\"position\":\"half\"}},{\"function\":\"adjust_volume\",\"args\":{\"direction\":\"down\"}}],\"ask\":null}", "ok": true}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_window\",\"args\":{\"zone\":\"rear_right\",\"position\":\"half\"}},{\"function\":\"adjust_volume\",\"args\":{\"direction\":\"down\"}}],\"ask\":null}", "ok": true}}, {"seat": "front_left", "cmd": "Open the sunroof.", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_sunroof\",\"args\":{\"zone\":\"front_left\",\"position\":\"open\"}],\"ask\":null}}", "ok": false}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_sunroof\",\"args\":{\"position\":\"open\"}}],\"ask\":null}", "ok": true}}, {"seat": "front_left", "cmd": "Tilt the sunroof and turn the music down.", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_sunroof\",\"args\":{\"zone\":\"front_left\",\"position\":\"tilt\"}},{\"function\":\"adjust_volume\",\"args\":{\"direction\":\"down\"}}],\"ask\":null}", "ok": false}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_sunroof\",\"args\":{\"position\":\"tilt\"}},{\"function\":\"adjust_volume\",\"args\":{\"direction\":\"down\"}}],\"ask\":null}", "ok": true}}, {"seat": "front_left", "cmd": "open the boot please", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_trunk\",\"args\":{\"position\":\"open\"}}],\"ask\":null}", "ok": true}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_trunk\",\"args\":{\"position\":\"open\"}}],\"ask\":null}", "ok": true}}, {"seat": "front_left", "cmd": "Lock the doors, close all windows and set the wipers to auto.", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_door_locks\",\"args\":{\"state\":\"locked\"}},{\"function\":\"set_window\",\"args\":{\"zone\":\"all\",\"position\":\"closed\"}},{\"function\":\"set_wipers\",\"args\":{\"mode\":\"auto\"}}],\"ask\":null}", "ok": true}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_door_locks\",\"args\":{\"state\":\"locked\"}},{\"function\":\"set_window\",\"args\":{\"zone\":\"all\",\"position\":\"closed\"}},{\"function\":\"set_wipers\",\"args\":{\"mode\":\"auto\"}}],\"ask\":null}", "ok": true}}, {"seat": "rear_left", "cmd": "make the ambient light blue", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_ambient_light_color\",\"args\":{\"color\":\"blue\"}}],\"ask\":null}", "ok": true}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_ambient_light_color\",\"args\":{\"color\":\"blue\"}}],\"ask\":null}", "ok": true}}, {"seat": "rear_left", "cmd": "switch my reading light on", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_reading_light\",\"args\":{\"zone\":\"rear_left\",\"state\":\"on\"}}],\"ask\":null}", "ok": true}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_reading_light\",\"args\":{\"zone\":\"rear_left\",\"state\":\"on\"}}],\"ask\":null}", "ok": true}}, {"seat": "front_left", "cmd": "Volume to forty.", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"adjust_volume\",\"args\":{\"direction\":\"up\",\"level\":40}}],\"ask\":null}", "ok": false}, "trained": {"p": "{\"status\":\"clarify\",\"calls\":[],\"ask\":\"set_volume.level\"}", "ok": true}}, {"seat": "front_right", "cmd": "Volume to ten, no, make it fifteen.", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"adjust_volume\",\"args\":{\"direction\":\"up\",\"level\":15}}],\"ask\":null}", "ok": false}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_volume\",\"args\":{\"level\":15}}],\"ask\":null}", "ok": true}}, {"seat": "front_left", "cmd": "Navigate to Schlossplatz 1 in Stuttgart.", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"navigate_to_saved\",\"args\":{\"place\":\"work\"}}],\"ask\":null}", "ok": false}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"navigate_to\",\"args\":{\"destination\":\"Schlossplatz 1 in Stuttgart\"}}],\"ask\":null}", "ok": true}}, {"seat": "front_left", "cmd": "Stop the navigation.", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"navigate_to_saved\",\"args\":{\"place\":\"work\"}}],\"ask\":null}", "ok": false}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"cancel_navigation\",\"args\":{}}],\"ask\":null}", "ok": true}}, {"seat": "front_left", "cmd": "we're starving, find somewhere to eat", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"find_nearby\",\"args\":{\"category\":\"restaurant\"}}],\"ask\":null}", "ok": true}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"find_nearby\",\"args\":{\"category\":\"restaurant\"}}],\"ask\":null}", "ok": true}}, {"seat": "front_left", "cmd": "Call Markus.", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"call_contact\",\"args\":{\"name\":\"Markus\"}}],\"ask\":null}", "ok": true}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"call_contact\",\"args\":{\"name\":\"Markus\"}}],\"ask\":null}", "ok": true}}, {"seat": "front_left", "cmd": "switch to sport mode", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_drive_mode\",\"args\":{\"mode\":\"sport\"}}],\"ask\":null}", "ok": true}, "trained": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_drive_mode\",\"args\":{\"mode\":\"sport\"}}],\"ask\":null}", "ok": true}}, {"seat": "front_left", "cmd": "set the charge limit to 80 percent", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_charge_limit\",\"args\":{\"percent\":80}}],\"ask\":null}", "ok": true}, "trained": {"p": "{\"status\":\"clarify\",\"calls\":[],\"ask\":\"set_charge_limit.percent\"}", "ok": false}}, {"seat": "front_right", "cmd": "Turn the seat heating down a bit.", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_seat_heating\",\"args\":{\"zone\":\"front_right\",\"level\":1}}],\"ask\":null}", "ok": false}, "trained": {"p": "{\"status\":\"clarify\",\"calls\":[],\"ask\":\"set_seat_heating.level\"}", "ok": true}}, {"seat": "rear_left", "cmd": "hey um seat ventilation to one please", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_seat_ventilation\",\"args\":{\"zone\":\"rear_left\",\"level\":1}}],\"ask\":null}", "ok": true}, "trained": {"p": "{\"status\":\"clarify\",\"calls\":[],\"ask\":\"set_seat_ventilation.level\"}", "ok": false}}, {"seat": "front_left", "cmd": "Open the glovebox.", "base": {"p": "{\"status\":\"execute\",\"calls\":[{\"function\":\"set_trunk\",\"args\":{\"zone\":\"front_left\",\"position\":\"open\"}}],\"ask\":null}", "ok": false}, "trained": {"p": "{\"status\":\"unsupported\",\"calls\":[],\"ask\":null}", "ok": true}}, {"seat": "front_left", "cmd": "what's the speed limit here", "base": {"p": "{\"status\":\"execute\",\"calls\":[],\"ask\":null}", "ok": false}, "trained": {"p": "{\"status\":\"unsupported\",\"calls\":[],\"ask\":null}", "ok": true}}];
+const SEATS = ['front_left', 'front_right', 'rear_left', 'rear_right'];
+const SEAT_NAME = { front_left: 'Driver', front_right: 'Front passenger', rear_left: 'Rear left', rear_right: 'Rear right' };
+const ZONES = { front: ['front_left', 'front_right'], rear: ['rear_left', 'rear_right'], all: SEATS };
+let model = 'trained';
+let current = 0;
+let live = null;
+
+const words = s => String(s).replace(/_/g, ' ');
+const per = v => Object.fromEntries(SEATS.map(s => [s, v]));
+function startState() {
+  return {
+    temp: per(22), fan: 2, ac: 'off', recirc: 'off', defrost: { windshield: 'off', rear_window: 'off' },
+    seatHeat: per(0), seatVent: per(0), massage: per('off'), wheelHeat: 'off',
+    ambientColor: 'cool_white', ambientLevel: 3, reading: per('off'),
+    window: { front_left: 'half', front_right: 'closed', rear_left: 'closed', rear_right: 'closed' },
+    sunroof: 'closed', shade: { roof: 'closed', rear_window: 'open' }, trunk: 'closed', locks: 'unlocked', childLock: 'off',
+    volume: 12, mute: 'off', playback: 'playing', source: 'streaming', track: '',
+    nav: 'Home', guidance: 'on', nearby: '', call: '',
+    driveMode: 'comfort', wipers: 'off', displayLevel: 6, displayMode: 'auto', hud: 'on', chargeLimit: 90, chargePort: 'closed',
+  };
+}
+const zoneSeats = z => ZONES[z] || [z];
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+function validCall(c) {
+  if (!c || typeof c !== 'object' || !CATALOG[c.function]) return 'no such function: ' + words(c && c.function);
+  const spec = CATALOG[c.function], args = c.args && typeof c.args === 'object' ? c.args : {};
+  const want = Object.keys(spec), got = Object.keys(args);
+  if (want.length !== got.length || want.some(k => !(k in args))) return words(c.function.replace(/^set_/, '')) + ' needs ' + (want.join(', ') || 'no settings');
+  for (const k of want) {
+    const s = spec[k], v = args[k];
+    const ok = s === 'zone' ? (SEATS.includes(v) || v in ZONES) : s === 'text' ? typeof v === 'string' && v !== ''
+      : Array.isArray(s) && typeof s[0] === 'number' ? Number.isInteger(v) && v >= s[0] && v <= s[1] : Array.isArray(s) && s.includes(v);
+    if (!ok) return words(c.function.replace(/^set_/, '')) + ' has no ' + words(k) + ' ' + JSON.stringify(v);
+  }
+  return null;
+}
+function applyCall(st, c) {
+  const a = c.args || {}, f = c.function;
+  const each = (obj, v) => zoneSeats(a.zone).forEach(s => { obj[s] = v; });
+  if (f === 'set_temperature') each(st.temp, a.celsius);
+  else if (f === 'adjust_temperature') zoneSeats(a.zone).forEach(s => { st.temp[s] = clamp(st.temp[s] + (a.direction === 'up' ? 1 : -1), 16, 28); });
+  else if (f === 'set_fan_speed') st.fan = a.level;
+  else if (f === 'adjust_fan_speed') st.fan = clamp(st.fan + (a.direction === 'up' ? 1 : -1), 0, 5);
+  else if (f === 'set_air_conditioning') st.ac = a.state;
+  else if (f === 'set_air_recirculation') st.recirc = a.state;
+  else if (f === 'set_defrost') st.defrost[a.target] = a.state;
+  else if (f === 'set_seat_heating') each(st.seatHeat, a.level);
+  else if (f === 'set_seat_ventilation') each(st.seatVent, a.level);
+  else if (f === 'set_seat_massage') each(st.massage, a.program);
+  else if (f === 'set_steering_wheel_heating') st.wheelHeat = a.state;
+  else if (f === 'set_ambient_light_color') st.ambientColor = a.color;
+  else if (f === 'set_ambient_light_brightness') st.ambientLevel = a.level;
+  else if (f === 'set_reading_light') each(st.reading, a.state);
+  else if (f === 'set_window') each(st.window, a.position);
+  else if (f === 'set_sunroof') st.sunroof = a.position;
+  else if (f === 'set_sunshade') st.shade[a.target] = a.position;
+  else if (f === 'set_trunk') st.trunk = a.position;
+  else if (f === 'set_door_locks') st.locks = a.state;
+  else if (f === 'set_child_lock') st.childLock = a.state;
+  else if (f === 'set_volume') st.volume = a.level;
+  else if (f === 'adjust_volume') st.volume = clamp(st.volume + (a.direction === 'up' ? 3 : -3), 0, 30);
+  else if (f === 'set_mute') st.mute = a.state;
+  else if (f === 'media_control') st.playback = { play: 'playing', pause: 'paused', next: 'next track', previous: 'previous track' }[a.action];
+  else if (f === 'play_media') { st.track = a.query; st.playback = 'playing'; }
+  else if (f === 'set_audio_source') st.source = a.source;
+  else if (f === 'navigate_to') st.nav = a.destination;
+  else if (f === 'navigate_to_saved') st.nav = a.place === 'work' ? 'Work' : 'Home';
+  else if (f === 'cancel_navigation') st.nav = '';
+  else if (f === 'find_nearby') st.nearby = a.category;
+  else if (f === 'set_voice_guidance') st.guidance = a.state;
+  else if (f === 'call_contact') st.call = 'Calling ' + a.name;
+  else if (f === 'call_control') st.call = { answer: 'Call answered', decline: 'Call declined', end: '' }[a.action];
+  else if (f === 'set_drive_mode') st.driveMode = a.mode;
+  else if (f === 'set_wipers') st.wipers = a.mode;
+  else if (f === 'set_display_brightness') st.displayLevel = a.level;
+  else if (f === 'adjust_display_brightness') st.displayLevel = clamp(st.displayLevel + (a.direction === 'up' ? 1 : -1), 0, 10);
+  else if (f === 'set_display_mode') st.displayMode = a.mode;
+  else if (f === 'set_head_up_display') st.hud = a.state;
+  else if (f === 'set_charge_limit') st.chargeLimit = a.percent;
+  else if (f === 'set_charge_port') st.chargePort = a.position;
+}
+function phrase(c) {
+  const a = c.args || {}, zone = a.zone ? ' (' + words(a.zone) + ')' : '';
+  const name = words(c.function.replace(/^(set|adjust)_/, ''));
+  const rest = Object.keys(a).filter(k => k !== 'zone').map(k => k === 'celsius' ? a[k] + ' °C' : k === 'percent' ? a[k] + '%' : k === 'level' ? 'level ' + a[k] : words(a[k]));
+  return name + zone + (rest.length ? ' ' + rest.join(', ') : '');
+}
+function question(ask) {
+  const fixed = { 'function': 'Which one do you mean?', 'set_volume.level': 'Which volume, 0 to 30?', 'set_defrost.target': 'Front or rear defrost?',
+    'set_seat_heating.level': 'Which level, 1 to 3?', 'set_seat_ventilation.level': 'Which level, 1 to 3?', 'navigate_to.destination': 'Where to?', 'call_contact.name': 'Who should I call?' };
+  if (fixed[ask]) return fixed[ask];
+  if (typeof ask === 'string' && ask.includes('.')) { const [f, a] = ask.split('.'); return 'Which ' + words(a) + ' for ' + words(f.replace(/^set_/, '')) + '?'; }
+  return 'Can you say that again?';
+}
+function parse(text) {
+  let t = String(text || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
+  try { const o = JSON.parse(t); return o && typeof o === 'object' ? o : null; } catch (e) { return null; }
+}
+// Turn one model reply into a new car state and the lines the assistant says.
+function run(replyText) {
+  const st = startState(), lines = [];
+  const o = parse(replyText);
+  if (!o) return { st, lines: [{ text: 'The reply could not be read. Nothing happens.', bad: true }] };
+  const calls = Array.isArray(o.calls) ? o.calls : (o.function ? [o] : []);
+  if (o.status === 'clarify') return { st, lines: [{ text: question(o.ask) }] };
+  if (o.status === 'unsupported') return { st, lines: [{ text: 'Sorry, this car has no function for that.' }] };
+  if (!calls.length) return { st, lines: [{ text: 'The reply does not say what to do. Nothing happens.', bad: true }] };
+  const done = [];
+  calls.forEach(c => {
+    const problem = validCall(c);
+    if (problem) lines.push({ text: 'Rejected: ' + problem + '.', bad: true });
+    else { applyCall(st, c); done.push(phrase(c)); }
+  });
+  if (done.length) lines.unshift({ text: 'Done: ' + done.join('; ') + '.' });
+  return { st, lines };
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; }
+const AMBIENT = { warm_white: '#FFD9A0', cool_white: '#DDE8FF', red: '#FF5A4F', orange: '#FF9A3D', blue: '#4F8DFF', green: '#56D17B', purple: '#A972F0' };
+const SEAT_POS = { front_left: [66, 138], front_right: [198, 138], rear_left: [66, 324], rear_right: [198, 324] };
+const WIN_POS = { front_left: [40, 150, 250], front_right: [320, 150, 250], rear_left: [40, 340, 430], rear_right: [320, 340, 430] };
+
+function drawCabin(st, base, speaker) {
+  const root = document.getElementById('cabin');
+  root.textContent = '';
+  const ch = (a, b) => (JSON.stringify(a) !== JSON.stringify(b) ? ' changed' : '');
+  root.appendChild(svg('rect', { class: 'body-shell', x: 40, y: 20, width: 280, height: 520, rx: 72 }));
+  const glow = st.ambientLevel / 5;
+  root.appendChild(svg('rect', { x: 52, y: 32, width: 256, height: 496, rx: 62, fill: 'none', stroke: AMBIENT[st.ambientColor] || '#DDE8FF', 'stroke-width': 3, opacity: 0.25 + 0.75 * glow }));
+  root.appendChild(svg('rect', { class: 'glass' + (st.defrost.windshield === 'on' ? ' on' : ''), x: 86, y: 70, width: 188, height: 40, rx: 14 }));
+  root.appendChild(svg('text', { class: 'svg-label' + ch(st.defrost.windshield, base.defrost.windshield), x: 180, y: 94, 'text-anchor': 'middle' }, st.defrost.windshield === 'on' ? 'Windshield: defrost on' : 'Windshield'));
+  root.appendChild(svg('text', { class: 'svg-label' + ch(st.locks, base.locks), x: 180, y: 56, 'text-anchor': 'middle' }, 'Doors ' + st.locks));
+  root.appendChild(svg('text', { class: 'svg-label' + ch([st.ambientColor, st.ambientLevel], [base.ambientColor, base.ambientLevel]), x: 180, y: 128, 'text-anchor': 'middle' }, 'Ambient light: ' + words(st.ambientColor)));
+
+  SEATS.forEach(s => {
+    const [x, y] = SEAT_POS[s];
+    const changed = ch([st.seatHeat[s], st.seatVent[s], st.temp[s], st.massage[s], st.reading[s]], [base.seatHeat[s], base.seatVent[s], base.temp[s], base.massage[s], base.reading[s]]);
+    root.appendChild(svg('rect', { class: 'seat' + (s === speaker ? ' speaker' : '') + changed, x, y, width: 96, height: 112, rx: 16 }));
+    root.appendChild(svg('text', { class: 'svg-label', x: x + 10, y: y + 18 }, s === 'front_right' ? 'Passenger' : SEAT_NAME[s]));
+    if (s === speaker && st.massage[s] === 'off') root.appendChild(svg('text', { class: 'svg-label', x: x + 10, y: y + 105, fill: '#E9EBEE' }, 'speaking'));
+    root.appendChild(svg('text', { class: 'svg-value' + ch(st.temp[s], base.temp[s]), x: x + 10, y: y + 44 }, st.temp[s] + '°'));
+    root.appendChild(svg('circle', { class: 'lamp' + (st.reading[s] === 'on' ? ' on' : ''), cx: x + 80, cy: y + 38, r: 6 }));
+    root.appendChild(svg('text', { class: 'svg-label' + ch(st.seatHeat[s], base.seatHeat[s]), x: x + 10, y: y + 66 }, 'Heat'));
+    root.appendChild(svg('text', { class: 'svg-label' + ch(st.seatVent[s], base.seatVent[s]), x: x + 10, y: y + 88 }, 'Vent'));
+    for (let i = 1; i <= 3; i++) {
+      root.appendChild(svg('rect', { class: 'bar' + (st.seatHeat[s] >= i ? ' heat' : ''), x: x + 40 + (i - 1) * 16, y: y + 57, width: 12, height: 10, rx: 2 }));
+      root.appendChild(svg('rect', { class: 'bar' + (st.seatVent[s] >= i ? ' vent' : ''), x: x + 40 + (i - 1) * 16, y: y + 79, width: 12, height: 10, rx: 2 }));
+    }
+    if (st.massage[s] !== 'off') root.appendChild(svg('text', { class: 'svg-label changed', x: x + 10, y: y + 105 }, 'Massage: ' + st.massage[s]));
+    const [wx, y1, y2] = WIN_POS[s], pos = st.window[s];
+    root.appendChild(svg('line', { class: 'window-track', x1: wx, y1, x2: wx, y2 }));
+    const end = pos === 'closed' ? y2 : pos === 'half' ? (y1 + y2) / 2 : y1 + 6;
+    root.appendChild(svg('line', { class: 'window' + ch(pos, base.window[s]), x1: wx, y1, x2: wx, y2: end }));
+    root.appendChild(svg('text', { class: 'svg-label' + ch(pos, base.window[s]), x: wx < 180 ? wx - 12 : wx + 12, y: (y1 + y2) / 2 + 4, 'text-anchor': wx < 180 ? 'end' : 'start' }, pos));
+  });
+
+  root.appendChild(svg('rect', { class: 'part' + (st.sunroof !== 'closed' ? ' open' : '') + ch(st.sunroof, base.sunroof), x: 104, y: 262, width: 152, height: 50, rx: 12 }));
+  root.appendChild(svg('text', { class: 'svg-label' + ch(st.sunroof, base.sunroof), x: 180, y: 291, 'text-anchor': 'middle' }, 'Sunroof ' + st.sunroof));
+  root.appendChild(svg('rect', { class: 'glass' + (st.defrost.rear_window === 'on' ? ' on' : ''), x: 96, y: 448, width: 168, height: 30, rx: 12 }));
+  root.appendChild(svg('text', { class: 'svg-label' + ch(st.defrost.rear_window, base.defrost.rear_window), x: 180, y: 467, 'text-anchor': 'middle' }, st.defrost.rear_window === 'on' ? 'Rear window: defrost on' : 'Rear window'));
+  root.appendChild(svg('rect', { class: 'part' + (st.trunk === 'open' ? ' open' : '') + ch(st.trunk, base.trunk), x: 112, y: 492, width: 136, height: 30, rx: 10 }));
+  root.appendChild(svg('text', { class: 'svg-label' + ch(st.trunk, base.trunk), x: 180, y: 511, 'text-anchor': 'middle' }, 'Boot ' + st.trunk));
+}
+
+function drawStatus(st, base) {
+  const box = document.getElementById('status');
+  box.textContent = '';
+  const groups = [
+    ['Climate', [['Fan', st.fan + ' of 5', st.fan !== base.fan], ['Air conditioning', st.ac, st.ac !== base.ac], ['Recirculation', st.recirc, st.recirc !== base.recirc], ['Steering wheel heat', st.wheelHeat, st.wheelHeat !== base.wheelHeat]]],
+    ['Media', [['Volume', (st.mute === 'on' ? 'muted' : st.volume + ' of 30'), st.volume !== base.volume || st.mute !== base.mute], ['Source', st.source, st.source !== base.source], ['Playback', st.playback + (st.track ? ': ' + st.track : ''), st.playback !== base.playback || st.track !== base.track]]],
+    ['Navigation', [['Route', st.nav || 'none', st.nav !== base.nav], ['Search nearby', st.nearby ? words(st.nearby) : 'none', st.nearby !== base.nearby], ['Voice guidance', st.guidance, st.guidance !== base.guidance]]],
+    ['Phone', [['Call', st.call || 'none', st.call !== base.call]]],
+    ['Vehicle', [['Drive mode', st.driveMode, st.driveMode !== base.driveMode], ['Wipers', st.wipers, st.wipers !== base.wipers], ['Child lock', st.childLock, st.childLock !== base.childLock], ['Display', st.displayMode + ', ' + st.displayLevel + ' of 10', st.displayMode !== base.displayMode || st.displayLevel !== base.displayLevel], ['Charge limit', st.chargeLimit + '%', st.chargeLimit !== base.chargeLimit], ['Charge port', st.chargePort, st.chargePort !== base.chargePort]]],
+  ];
+  groups.forEach(([title, rows]) => {
+    const g = document.createElement('div'); g.className = 'group';
+    const t = document.createElement('div'); t.className = 'group-title'; t.textContent = title; g.appendChild(t);
+    rows.forEach(([name, value, changed]) => {
+      const r = document.createElement('div'); r.className = 'row' + (changed ? ' changed' : '');
+      const n = document.createElement('span'); n.className = 'row-name'; n.textContent = name;
+      const v = document.createElement('span'); v.className = 'row-value'; v.textContent = value;
+      r.append(n, v); g.appendChild(r);
+    });
+    box.appendChild(g);
+  });
+}
+
+function show(seat, cmd, replyText, ok) {
+  const { st, lines } = run(replyText);
+  document.getElementById('said-by').textContent = SEAT_NAME[seat] + ' says';
+  document.getElementById('said').textContent = '“' + cmd + '”';
+  const reply = document.getElementById('reply');
+  reply.textContent = '';
+  lines.forEach(l => { const p = document.createElement('p'); p.textContent = l.text; if (l.bad) p.className = 'rejected'; reply.appendChild(p); });
+  const v = document.getElementById('verdict');
+  v.textContent = ok === null ? '' : ok ? 'Right' : 'Wrong';
+  v.className = 'verdict' + (ok === null ? '' : ok ? ' ok' : ' bad');
+  const base = startState();
+  drawCabin(st, base, seat);
+  drawStatus(st, base);
+}
+function render() {
+  document.getElementById('model-base').setAttribute('aria-pressed', String(model === 'base'));
+  document.getElementById('model-trained').setAttribute('aria-pressed', String(model === 'trained'));
+  const list = document.getElementById('cmd-list');
+  const keep = list.scrollTop;
+  list.textContent = '';
+  DATA.forEach((r, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'cmd'; b.setAttribute('role', 'listitem');
+    if (!live && i === current) b.setAttribute('aria-current', 'true');
+    const t = document.createElement('span'); t.textContent = '“' + r.cmd + '”';
+    const s = document.createElement('span'); s.className = 'cmd-seat'; s.textContent = SEAT_NAME[r.seat];
+    b.append(t, s);
+    b.addEventListener('click', () => { current = i; live = null; render(); });
+    list.appendChild(b);
+  });
+  list.scrollTop = keep;
+  if (live) show(live.seat, live.cmd, live.reply, null);
+  else { const r = DATA[current]; show(r.seat, r.cmd, r[model].p, r[model].ok); }
+}
+document.getElementById('model-base').addEventListener('click', () => { model = 'base'; live = null; render(); });
+document.getElementById('model-trained').addEventListener('click', () => { model = 'trained'; live = null; render(); });
+document.getElementById('foot').textContent = 'Recorded on 18 November 2026. Of these ' + DATA.length + ' commands the untrained model gets ' + DATA.filter(r => r.base.ok).length + ' right and the trained model ' + DATA.filter(r => r.trained.ok).length + '. Every command starts from the same cabin state. Changes are highlighted. The functions and commands are made up for this demo.';
+
+// Live mode: only when the host page provides window.askModel (used for screen recordings against the hosted model).
+if (typeof window.askModel === 'function') {
+  const form = document.getElementById('live');
+  form.hidden = false;
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const seat = document.getElementById('live-seat').value, cmd = document.getElementById('live-text').value.trim();
+    if (!cmd) return;
+    live = { seat, cmd, reply: '{"status":"clarify","calls":[],"ask":null}' };
+    const reply = await window.askModel(seat, cmd);
+    live = { seat, cmd, reply };
+    model = 'trained';
+    render();
+  });
+}
+render();
+</script>

@@ -1,0 +1,28 @@
+base:
+  task: question-answering
+  student_model_name: Qwen3-1.7B
+  teacher_model_name: zai.glm-5.3-low-thinking
+evaluation:
+  llm_as_a_judge_model_name: zai.glm-5.3-low-thinking
+synthgen:
+  train_generation_target: 3000
+  mutators:
+    - name: shape
+      values:
+        - "functions with no parameters"
+        - "functions with one or two parameters and no defaults"
+        - "functions with three to six parameters, some of them with defaults"
+        - "methods that take self, or classmethods that take cls"
+        - "async functions"
+        - "functions annotated to return None"
+      target_distribution: [1, 3, 4, 2, 1, 2]
+    - name: errors
+      values:
+        - "functions that raise nothing"
+        - "functions that raise exactly one exception type"
+        - "functions that raise two or three different exception types"
+        - "functions that raise the same exception type in two places"
+      target_distribution: [3, 3, 2, 1]
+tuning:
+  num_train_epochs: 4
+  lora_r: 64

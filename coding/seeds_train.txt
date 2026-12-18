@@ -1,0 +1,479 @@
+def crc8(data: bytes, poly: int = 0x1D) -> int:
+    crc = 0xFF
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = ((crc << 1) ^ poly) & 0xFF if crc & 0x80 else (crc << 1) & 0xFF
+    return crc ^ 0xFF
+-----
+Compute the CRC-8 checksum of a byte sequence.
+
+Args:
+    data (bytes): Bytes to checksum.
+    poly (int, optional): Generator polynomial. Defaults to 0x1D.
+
+Returns:
+    int: Checksum in the range 0 to 255.
+=====
+def decode_dtc(raw: int) -> str:
+    system = "PCBU"[(raw >> 14) & 0x3]
+    return f"{system}{(raw >> 12) & 0x3}{raw & 0xFFF:03X}"
+-----
+Decode a two-byte fault code into its five-character text form.
+
+Args:
+    raw (int): Fault code as a 16-bit integer.
+
+Returns:
+    str: Code such as "P0301".
+=====
+def clear_cache() -> None:
+    _SIGNAL_CACHE.clear()
+-----
+Remove every entry from the signal cache.
+=====
+def is_charging(state: str) -> bool:
+    return state in ("ac_charging", "dc_charging")
+-----
+Check whether a charge state means the vehicle is charging.
+
+Args:
+    state (str): Charge state reported by the battery controller.
+
+Returns:
+    bool: True if the vehicle is charging.
+=====
+def load_calibration(path: Path, strict: bool = True) -> dict[str, float]:
+    if not path.exists():
+        raise FileNotFoundError(path)
+    values = json.loads(path.read_text())
+    if strict and not values:
+        raise ValueError("calibration file is empty")
+    return {key: float(value) for key, value in values.items()}
+-----
+Load calibration values from a JSON file.
+
+Args:
+    path (Path): Location of the calibration file.
+    strict (bool, optional): Whether an empty file is an error. Defaults to True.
+
+Returns:
+    dict[str, float]: Calibration values by parameter name.
+
+Raises:
+    FileNotFoundError: If the file does not exist.
+    ValueError: If strict is set and the file is empty.
+=====
+def send_frame(self, can_id: int, payload: bytes, timeout: float = 0.5) -> None:
+    if len(payload) > 8:
+        raise ValueError("classic CAN frames carry at most 8 bytes")
+    self._bus.send(can_id, payload, timeout=timeout)
+-----
+Send one classic CAN frame on the bus.
+
+Args:
+    can_id (int): Identifier of the frame.
+    payload (bytes): Data bytes of the frame.
+    timeout (float, optional): Seconds to wait for the bus. Defaults to 0.5.
+
+Raises:
+    ValueError: If the payload is longer than 8 bytes.
+=====
+async def poll_ecu(address: int, retries: int = 3) -> bytes:
+    for _ in range(retries):
+        reply = await transport.request(address, b"\x3e\x00")
+        if reply:
+            return reply
+    raise TimeoutError(f"ECU {address:#x} did not answer")
+-----
+Poll an ECU until it answers a tester-present request.
+
+Args:
+    address (int): Diagnostic address of the ECU.
+    retries (int, optional): Number of attempts before giving up. Defaults to 3.
+
+Returns:
+    bytes: Reply from the ECU.
+
+Raises:
+    TimeoutError: If no attempt gets an answer.
+=====
+@classmethod
+def from_hex(cls, text: str) -> Frame:
+    data = bytes.fromhex(text)
+    return cls(can_id=int.from_bytes(data[:2], "big"), payload=data[2:])
+-----
+Build a frame from its hexadecimal text form.
+
+Args:
+    text (str): Identifier and payload as hex digits.
+
+Returns:
+    Frame: Frame parsed from the text.
+=====
+def find_signal(name: str, bus: str | None = None) -> int | None:
+    for signal in _SIGNALS:
+        if signal.name == name and (bus is None or signal.bus == bus):
+            return signal.start_bit
+    return None
+-----
+Look up the start bit of a signal by name.
+
+Args:
+    name (str): Name of the signal.
+    bus (str | None, optional): Bus to restrict the search to. Defaults to None.
+
+Returns:
+    int | None: Start bit of the signal, or None if it is not found.
+=====
+def parse_odometer(frame: bytes, scale: Optional[int] = None) -> float:
+    if len(frame) < 4:
+        raise ValueError("odometer frame needs 4 bytes")
+    raw = int.from_bytes(frame[:4], "little")
+    return raw / (scale or 10)
+-----
+Read the odometer value from a CAN frame.
+
+Args:
+    frame (bytes): Payload of the odometer frame.
+    scale (Optional[int], optional): Counts per kilometre. Defaults to None.
+
+Returns:
+    float: Distance in kilometres.
+
+Raises:
+    ValueError: If the frame is shorter than 4 bytes.
+=====
+def unpack_update(archive: Path, target: Path, verify: bool = True) -> list[str]:
+    if not archive.is_file():
+        raise FileNotFoundError(archive)
+    if target.exists() and any(target.iterdir()):
+        raise FileExistsError(target)
+    names = extract(archive, target)
+    if verify and not check_signature(target):
+        raise PermissionError("update package signature is invalid")
+    return names
+-----
+Extract an over-the-air update package into an empty directory.
+
+Args:
+    archive (Path): Update package to extract.
+    target (Path): Directory to extract into.
+    verify (bool, optional): Whether to check the package signature. Defaults to True.
+
+Returns:
+    list[str]: Names of the extracted files.
+
+Raises:
+    FileNotFoundError: If the archive does not exist.
+    FileExistsError: If the target directory is not empty.
+    PermissionError: If the signature check fails.
+=====
+def supported_baud_rates() -> list[int]:
+    return [125_000, 250_000, 500_000, 1_000_000]
+-----
+List the CAN baud rates the adapter supports.
+
+Returns:
+    list[int]: Baud rates in bits per second.
+=====
+def log_fault(code: str, severity: int, source: str = "unknown") -> None:
+    logger.warning("fault %s severity %d from %s", code, severity, source)
+-----
+Write a fault code to the diagnostic log.
+
+Args:
+    code (str): Fault code to record.
+    severity (int): Severity level of the fault.
+    source (str, optional): Name of the reporting ECU. Defaults to "unknown".
+=====
+def set_duty_cycle(self, channel: int, percent: float) -> None:
+    if channel not in self._channels:
+        raise ValueError(f"unknown channel {channel}")
+    if not 0.0 <= percent <= 100.0:
+        raise ValueError("duty cycle must be between 0 and 100")
+    self._channels[channel].write(percent / 100.0)
+-----
+Set the PWM duty cycle of a test bench channel.
+
+Args:
+    channel (int): Number of the output channel.
+    percent (float): Duty cycle in percent.
+
+Raises:
+    ValueError: If the channel is unknown or the duty cycle is out of range.
+=====
+def read_vin(session: DiagSession) -> str:
+    try:
+        raw = session.read_data(0xF190)
+    except BusError as error:
+        raise DiagnosticError("VIN request failed") from error
+    return raw.decode("ascii").strip()
+-----
+Read the vehicle identification number over diagnostics.
+
+Args:
+    session (DiagSession): Open diagnostic session.
+
+Returns:
+    str: The 17-character VIN.
+
+Raises:
+    DiagnosticError: If the request fails on the bus.
+=====
+def flush_trace(buffer: list[bytes], sink: BinaryIO) -> int:
+    written = 0
+    try:
+        for chunk in buffer:
+            written += sink.write(chunk)
+    except OSError:
+        logger.error("trace sink failed after %d bytes", written)
+        raise
+    buffer.clear()
+    return written
+-----
+Write buffered trace chunks to a sink and empty the buffer.
+
+Args:
+    buffer (list[bytes]): Chunks waiting to be written.
+    sink (BinaryIO): Open binary stream to write to.
+
+Returns:
+    int: Number of bytes written.
+=====
+@staticmethod
+def normalise_unit(unit: str, strict: bool = False) -> str:
+    aliases = {"kph": "km/h", "degc": "°C", "nm": "Nm"}
+    key = unit.strip().lower()
+    if strict and key not in aliases:
+        raise KeyError(unit)
+    return aliases.get(key, unit)
+-----
+Map a unit alias to its standard spelling.
+
+Args:
+    unit (str): Unit name as found in the signal database.
+    strict (bool, optional): Whether an unknown unit is an error. Defaults to False.
+
+Returns:
+    str: Standard spelling of the unit.
+
+Raises:
+    KeyError: If strict is set and the unit is unknown.
+=====
+def build_manifest(version: str, files: list[Path], vehicle_line: str, min_battery: int = 30, rollback: bool = True, notes: str = "") -> dict[str, object]:
+    return {
+        "version": version,
+        "files": [file.name for file in files],
+        "vehicle_line": vehicle_line,
+        "min_battery": min_battery,
+        "rollback": rollback,
+        "notes": notes,
+    }
+-----
+Assemble the manifest of an over-the-air update.
+
+Args:
+    version (str): Version of the update.
+    files (list[Path]): Files included in the update.
+    vehicle_line (str): Vehicle line the update targets.
+    min_battery (int, optional): Minimum state of charge in percent. Defaults to 30.
+    rollback (bool, optional): Whether a rollback image is kept. Defaults to True.
+    notes (str, optional): Release notes shown to the driver. Defaults to "".
+
+Returns:
+    dict[str, object]: Manifest ready to be serialised.
+=====
+async def wait_for_ignition(bench: Bench, timeout: float = 10.0) -> None:
+    deadline = time.monotonic() + timeout
+    while not bench.ignition_on():
+        if time.monotonic() > deadline:
+            raise TimeoutError("ignition did not switch on")
+        await asyncio.sleep(0.1)
+-----
+Wait until the test bench reports ignition on.
+
+Args:
+    bench (Bench): Test bench to watch.
+    timeout (float, optional): Seconds to wait before giving up. Defaults to 10.0.
+
+Raises:
+    TimeoutError: If ignition is still off after the timeout.
+=====
+def remaining_range(self) -> float:
+    return self._energy_kwh / self._consumption_kwh_per_km
+-----
+Estimate the remaining driving range.
+
+Returns:
+    float: Range in kilometres.
+=====
+def reset(self) -> None:
+    self._errors = 0
+    self._last_frame = None
+-----
+Clear the error counter and the last received frame.
+=====
+def split_trace_line(line: str) -> tuple[float, int, bytes]:
+    stamp, can_id, data = line.split(maxsplit=2)
+    return float(stamp), int(can_id, 16), bytes.fromhex(data)
+-----
+Split one line of a CAN trace into its fields.
+
+Args:
+    line (str): Trace line with timestamp, identifier and data.
+
+Returns:
+    tuple[float, int, bytes]: Timestamp, identifier and payload.
+=====
+def select_protocol(name: str) -> type[Protocol]:
+    if name == "uds":
+        return UdsProtocol
+    if name == "kwp2000":
+        raise NotImplementedError("KWP2000 is not supported yet")
+    raise RuntimeError(f"unknown protocol {name}")
+-----
+Pick the diagnostic protocol class for a protocol name.
+
+Args:
+    name (str): Short name of the protocol.
+
+Returns:
+    type[Protocol]: Class that implements the protocol.
+
+Raises:
+    NotImplementedError: If the protocol is KWP2000.
+    RuntimeError: If the protocol name is unknown.
+=====
+def average_cell_voltage(cells: list[float], ignore_below: float = 2.5) -> float:
+    valid = [cell for cell in cells if cell >= ignore_below]
+    if not valid:
+        raise ZeroDivisionError("no cell above the cut-off voltage")
+    return sum(valid) / len(valid)
+-----
+Average the cell voltages that are above a cut-off.
+
+Args:
+    cells (list[float]): Voltage of each cell in volts.
+    ignore_below (float, optional): Cut-off voltage in volts. Defaults to 2.5.
+
+Returns:
+    float: Mean voltage of the remaining cells.
+
+Raises:
+    ZeroDivisionError: If no cell is above the cut-off.
+=====
+def open_log(path: Path, max_bytes: int = 10_000_000) -> RotatingLog:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return RotatingLog(path, max_bytes=max_bytes)
+-----
+Open a rotating log file, creating its directory if needed.
+
+Args:
+    path (Path): Location of the log file.
+    max_bytes (int, optional): Size at which the log rotates. Defaults to 10_000_000.
+
+Returns:
+    RotatingLog: Handle to the open log.
+=====
+def within_tolerance(measured: float, expected: float, tolerance: float = 0.05) -> bool:
+    return abs(measured - expected) <= abs(expected) * tolerance
+-----
+Check whether a measurement is within a relative tolerance.
+
+Args:
+    measured (float): Value read from the sensor.
+    expected (float): Reference value.
+    tolerance (float, optional): Allowed relative deviation. Defaults to 0.05.
+
+Returns:
+    bool: True if the measurement is within tolerance.
+=====
+def merge_configs(base: dict[str, str], override: dict[str, str]) -> dict[str, str]:
+    merged = dict(base)
+    merged.update(override)
+    return merged
+-----
+Combine two configurations, letting the second one win.
+
+Args:
+    base (dict[str, str]): Default settings.
+    override (dict[str, str]): Settings that replace the defaults.
+
+Returns:
+    dict[str, str]: Merged settings.
+=====
+def to_kelvin(celsius: float) -> float:
+    if not isinstance(celsius, (int, float)):
+        raise TypeError("temperature must be a number")
+    if celsius < -273.15:
+        raise ValueError("temperature is below absolute zero")
+    return celsius + 273.15
+-----
+Convert a temperature from degrees Celsius to kelvin.
+
+Args:
+    celsius (float): Temperature in degrees Celsius.
+
+Returns:
+    float: Temperature in kelvin.
+
+Raises:
+    TypeError: If the temperature is not a number.
+    ValueError: If the temperature is below absolute zero.
+=====
+def subscribe(self, topic: str, handler: Callable[[bytes], None], qos: int = 1) -> int:
+    token = self._next_token
+    self._handlers[token] = (topic, handler, qos)
+    self._next_token += 1
+    return token
+-----
+Register a handler for a telemetry topic.
+
+Args:
+    topic (str): Topic to listen on.
+    handler (Callable[[bytes], None]): Function called with each message.
+    qos (int, optional): Delivery guarantee level. Defaults to 1.
+
+Returns:
+    int: Token that identifies the subscription.
+=====
+def require_bench() -> None:
+    if os.environ.get("BENCH_ID") is None:
+        raise EnvironmentError("BENCH_ID is not set")
+-----
+Fail unless the test bench identifier is configured.
+
+Raises:
+    EnvironmentError: If BENCH_ID is not set.
+=====
+def pad_payload(payload: bytes, length: int = 8, fill: bytes = b"\xaa") -> bytes:
+    if len(payload) > length:
+        raise ValueError("payload is longer than the frame")
+    return payload + fill * (length - len(payload))
+-----
+Pad a payload to the full frame length.
+
+Args:
+    payload (bytes): Data bytes to pad.
+    length (int, optional): Length of the frame in bytes. Defaults to 8.
+    fill (bytes, optional): Byte used for padding. Defaults to b"\xaa".
+
+Returns:
+    bytes: Payload padded to the frame length.
+
+Raises:
+    ValueError: If the payload is longer than the frame.
+=====
+@classmethod
+def from_file(cls, path: Path, encoding: str = "utf-8") -> SignalDatabase:
+    return cls(json.loads(path.read_text(encoding=encoding)))
+-----
+Load a signal database from a JSON file.
+
+Args:
+    path (Path): File that holds the database.
+    encoding (str, optional): Text encoding of the file. Defaults to "utf-8".
+
+Returns:
+    SignalDatabase: Database built from the file.
